@@ -1,7 +1,91 @@
-
 # CROM / Chat Relay Of Mortals
 
-CROM (Chat Relay of Mortals) is an application that runs on your computer's background and aims to intercept chat messages sent through ToT!Chat and save them onto your desired discord channels.
+**CROM (Chat Relay Of Mortals)** is a lightweight background application that captures chat messages sent through **ToT!Chat** and forwards them to your chosen **Discord channels** via webhooks.
 
-[![2026-03-16-13-10-17.png](https://i.postimg.cc/Bbf0W9F0/2026-03-16-13-10-17.png)](https://postimg.cc/VrgTMh4G)
+[![CROM GUI](https://i.postimg.cc/Bbf0W9F0/2026-03-16-13-10-17.png)](https://postimg.cc/VrgTMh4G)
 
+---
+
+## Features
+
+- Relay **Conan** chat messages directly to Discord
+- Support for **multiple Discord webhooks**
+- Set **custom embed colours** per user, or use random colours
+- Route specific users to **custom Discord channels**
+- Built-in **message queue** to help stay within Discord rate limits
+- Option to **launch automatically on Windows startup** from the taskbar icon
+
+---
+
+## Installation
+
+1. Download the appropriate `.zip` file from the [Releases page](https://github.com/ByVassilios/CROM/releases)
+2. Extract the archive to any folder of your choice
+3. Run `CROM.exe`
+
+---
+
+## Setup Guide
+
+### 1. Launch CROM
+
+Start the application by running:
+
+```bash
+CROM.exe
+```
+
+Once launched, find the **CROM icon** in your Windows taskbar tray and click it to open the GUI.
+
+---
+
+### 2. Enable Webhook in Conan
+
+In **Conan**, navigate to:
+
+`Sudo Player Panel -> Roleplay -> Chat & UI Settings`
+
+Click **Enable Webhook**.
+
+The URL shown below the button will be your **Listener URL**.
+
+[![Webhook Setup](https://i.postimg.cc/6pn8p5PC/2026-03-16-18-36-34.png)](https://postimg.cc/k2MJj9q5)
+
+---
+
+### 3. Create a Discord Webhook
+
+In your target Discord channel:
+
+1. Right-click the channel
+2. Click **Edit Channel**
+3. Go to **Integrations**
+4. Click **Create Webhook**
+5. Select the webhook you want to use
+6. Click **Copy Webhook URL**
+
+Paste this URL into the **Discord Webhooks** section inside CROM.
+
+---
+
+### 4. Save and Start Relaying
+
+Click **Save Changes** in CROM.
+
+You're done - chat messages should now begin relaying from Conan to Discord.
+
+---
+
+## Notes
+
+- CROM runs quietly in the background
+- You can reopen the interface anytime from the **taskbar tray icon**
+- Startup behavior can be configured by **right-clicking the tray icon**
+
+---
+
+## Bug Reports / Support
+
+If you run into any issues, contact me on Discord:
+
+**`vassilios`**
