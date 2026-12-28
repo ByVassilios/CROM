@@ -1,4 +1,5 @@
 // Signature: CROM-Reviewed-2026-03-14
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Text;
 using Crom.Common;
@@ -9,25 +10,25 @@ namespace Crom.UI;
 
 public sealed class ConfigEditorForm : Form
 {
-    private static readonly Color BgColor = Color.FromArgb(26, 26, 26);
-    private static readonly Color CardColor = Color.FromArgb(38, 38, 38);
-    private static readonly Color CardBorderColor = Color.FromArgb(52, 52, 52);
-    private static readonly Color InputBgColor = Color.FromArgb(28, 28, 28);
+    private static readonly Color BgColor = Color.FromArgb(20, 20, 21);
+    private static readonly Color CardColor = Color.FromArgb(35, 35, 37);
+    private static readonly Color CardBorderColor = Color.FromArgb(50, 50, 53);
+    private static readonly Color InputBgColor = Color.FromArgb(25, 25, 26);
     private static readonly Color AccentColor = Color.FromArgb(152, 58, 35);
     private static readonly Color AccentHoverColor = Color.FromArgb(176, 72, 47);
     private static readonly Color AccentPressColor = Color.FromArgb(130, 48, 28);
     private static readonly Color TextPrimary = Color.FromArgb(242, 242, 242);
-    private static readonly Color TextSecondary = Color.FromArgb(150, 150, 150);
-    private static readonly Color GridHeaderColor = Color.FromArgb(46, 46, 46);
-    private static readonly Color GridLineColor = Color.FromArgb(48, 48, 48);
-    private static readonly Color SelectionColor = Color.FromArgb(58, 58, 58);
-    private static readonly Color AltRowColor = Color.FromArgb(32, 32, 32);
+    private static readonly Color TextSecondary = Color.FromArgb(160, 160, 164);
+    private static readonly Color GridHeaderColor = Color.FromArgb(30, 30, 32);
+    private static readonly Color GridLineColor = Color.FromArgb(42, 42, 45);
+    private static readonly Color SelectionColor = Color.FromArgb(64, 38, 31);
+    private static readonly Color InputBorderColor = Color.FromArgb(62, 62, 66);
     private static readonly Color NewRowHintColor = Color.FromArgb(122, 122, 122);
     private static readonly Color BtnSecondaryColor = Color.FromArgb(48, 48, 48);
     private static readonly Color BtnSecondaryHoverColor = Color.FromArgb(62, 62, 62);
     private static readonly Color BtnSecondaryPressColor = Color.FromArgb(40, 40, 40);
     private static readonly Color BtnSecondaryBorderColor = Color.FromArgb(70, 70, 70);
-    private static readonly Color DividerColor = Color.FromArgb(46, 46, 46);
+    private static readonly Color DividerColor = Color.FromArgb(40, 40, 43);
     private static readonly Font DeleteFont = new(
         "Segoe UI",
         9f,
@@ -36,6 +37,9 @@ public sealed class ConfigEditorForm : Form
     );
     private static readonly Color DeleteFgColor = Color.FromArgb(200, 85, 85);
 
+    private const int CornerRadius = 8;
+    private const int CellPadding = 8;
+    private const int SwatchSize = 14;
     private const int EmSetCueBanner = 0x1501;
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaUseImmersiveDarkModeBefore20H1 = 19;
@@ -88,6 +92,17 @@ public sealed class ConfigEditorForm : Form
         TryEnableDarkTitleBar();
     }
 
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+
+        // Grids select their first row once displayed, so clear it here rather than on load.
+        _webhooksGrid.ClearSelection();
+        _nameColorsGrid.ClearSelection();
+        _senderWebhooksGrid.ClearSelection();
+        _queueGrid.ClearSelection();
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         _queueRefreshTimer?.Stop();
@@ -100,11 +115,14 @@ public sealed class ConfigEditorForm : Form
     private void BuildLayout()
     {
         // ── Header ──────────────────────────────────────────────────────
-        var header = new Panel
+        var header = new Panel { Dock = DockStyle.Top, BackColor = BgColor };
+
+        var iconBox = new PictureBox
         {
-            Dock = DockStyle.Top,
-            Height = 100,
-            BackColor = BgColor,
+            Image = Icon!.ToBitmap(),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            Size = new Size(40, 40),
+            Location = new Point(24, 22),
         };
 
         var titleLabel = new Label
@@ -113,7 +131,7 @@ public sealed class ConfigEditorForm : Form
             AutoSize = true,
             Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
             ForeColor = TextPrimary,
-            Location = new Point(28, 22),
+            Location = new Point(74, 14),
         };
 
         var subtitleLabel = new Label
@@ -122,8 +140,9 @@ public sealed class ConfigEditorForm : Form
             AutoSize = true,
             Font = new Font("Segoe UI", 9.5f, FontStyle.Regular, GraphicsUnit.Point),
             ForeColor = TextSecondary,
-            Location = new Point(30, 65),
+            Location = new Point(77, titleLabel.Top + titleLabel.PreferredHeight),
         };
+        header.Height = subtitleLabel.Top + subtitleLabel.PreferredHeight + 18;
 
         var headerDivider = new Panel
         {
@@ -132,7 +151,7 @@ public sealed class ConfigEditorForm : Form
             BackColor = DividerColor,
         };
 
-        header.Controls.AddRange([titleLabel, subtitleLabel, headerDivider]);
+        header.Controls.AddRange([iconBox, titleLabel, subtitleLabel, headerDivider]);
 
         // ── Footer ──────────────────────────────────────────────────────
         var footer = new Panel
@@ -179,7 +198,7 @@ public sealed class ConfigEditorForm : Form
         {
             Size preferred = buttonFlow.GetPreferredSize(Size.Empty);
             buttonFlow.Location = new Point(
-                footer.ClientSize.Width - preferred.Width - 20,
+                footer.ClientSize.Width - preferred.Width - 24,
                 footer.ClientSize.Height - preferred.Height - 12
             );
         }
@@ -209,12 +228,18 @@ public sealed class ConfigEditorForm : Form
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
 
         // Listener URL card – spans both columns
+        Control listenInput = BuildTextInput();
+        int listenInputHeight = listenInput.Height;
         var listenCard = BuildCard(
             "Listener URL",
             "The HTTP endpoint where game chat events are received.",
-            BuildTextInput()
+            listenInput
         );
-        listenCard.Height = 116;
+        // Sized from the fonts so nothing clips at higher display scaling.
+        listenCard.Height =
+            listenCard.Padding.Vertical
+            + listenInputHeight
+            + listenCard.Controls.OfType<Label>().Sum(label => label.PreferredHeight);
         listenCard.Margin = new Padding(0, 0, 0, 12);
         grid.SetColumnSpan(listenCard, 2);
 
@@ -234,6 +259,7 @@ public sealed class ConfigEditorForm : Form
         StyleGrid(_nameColorsGrid);
         _nameColorsGrid.Columns.Add("Sender", "Sender");
         _nameColorsGrid.Columns.Add("Color", "Color (#RRGGBB)");
+        AddColorSwatches(_nameColorsGrid);
         AddDeleteColumn(_nameColorsGrid);
         var colorsCard = BuildCard(
             "Sender Color Overrides",
@@ -323,11 +349,8 @@ public sealed class ConfigEditorForm : Form
             Padding = new Padding(20, 16, 20, 16),
         };
 
-        card.Paint += (_, e) =>
-        {
-            using var pen = new Pen(CardBorderColor);
-            e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
-        };
+        card.Paint += (_, e) => PaintRounded(e.Graphics, card, CardColor, CardBorderColor);
+        card.Resize += (_, _) => card.Invalidate();
 
         var titleLabel = new Label
         {
@@ -364,7 +387,7 @@ public sealed class ConfigEditorForm : Form
         _listenUrlTextBox.Dock = DockStyle.Top;
         _listenUrlTextBox.BackColor = InputBgColor;
         _listenUrlTextBox.ForeColor = TextPrimary;
-        _listenUrlTextBox.BorderStyle = BorderStyle.FixedSingle;
+        _listenUrlTextBox.BorderStyle = BorderStyle.None;
         _listenUrlTextBox.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular, GraphicsUnit.Point);
 
         if (OperatingSystem.IsWindows())
@@ -378,7 +401,31 @@ public sealed class ConfigEditorForm : Form
                 );
         }
 
-        return _listenUrlTextBox;
+        var frame = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = _listenUrlTextBox.PreferredHeight + 18,
+            BackColor = InputBgColor,
+            Padding = new Padding(12, 9, 12, 0),
+            Cursor = Cursors.IBeam,
+        };
+        frame.Controls.Add(_listenUrlTextBox);
+        frame.Paint += (_, e) =>
+            PaintRounded(
+                e.Graphics,
+                frame,
+                InputBgColor,
+                _listenUrlTextBox.Focused ? AccentHoverColor : InputBorderColor
+            );
+        frame.Resize += (_, _) => frame.Invalidate();
+        frame.Click += (_, _) => _listenUrlTextBox.Focus();
+        _listenUrlTextBox.GotFocus += (_, _) => frame.Invalidate();
+        _listenUrlTextBox.LostFocus += (_, _) => frame.Invalidate();
+
+        // BuildCard docks its content to fill, so keep the frame at its own height inside a host.
+        var host = new Panel { Height = frame.Height };
+        host.Controls.Add(frame);
+        return host;
     }
 
     private static Button BuildButton(string text, bool primary)
@@ -387,7 +434,7 @@ public sealed class ConfigEditorForm : Form
         Color hover = primary ? AccentHoverColor : BtnSecondaryHoverColor;
         Color press = primary ? AccentPressColor : BtnSecondaryPressColor;
 
-        var btn = new Button
+        var btn = new RoundedButton
         {
             Text = text,
             Width = primary ? 140 : 100,
@@ -399,12 +446,63 @@ public sealed class ConfigEditorForm : Form
             Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold, GraphicsUnit.Point),
             Margin = new Padding(8, 0, 0, 0),
         };
-        btn.FlatAppearance.BorderSize = primary ? 0 : 1;
         btn.FlatAppearance.BorderColor = primary ? bg : BtnSecondaryBorderColor;
         btn.FlatAppearance.MouseOverBackColor = hover;
         btn.FlatAppearance.MouseDownBackColor = press;
 
         return btn;
+    }
+
+    /// <summary>
+    /// Fills a control as a rounded rectangle, blending its corners into the parent colour.
+    /// </summary>
+    private static void PaintRounded(Graphics graphics, Control control, Color fill, Color border)
+    {
+        graphics.Clear(control.Parent is { } parent ? OpaqueBackColor(parent) : BgColor);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var bounds = new Rectangle(0, 0, control.Width - 1, control.Height - 1);
+        var corner = new Size(CornerRadius * 2, CornerRadius * 2);
+        using var brush = new SolidBrush(fill);
+        using var pen = new Pen(border);
+        graphics.FillRoundedRectangle(brush, bounds, corner);
+        graphics.DrawRoundedRectangle(pen, bounds, corner);
+    }
+
+    private static Color OpaqueBackColor(Control control)
+    {
+        Control? current = control;
+        while (current is not null && current.BackColor.A < 255)
+        {
+            current = current.Parent;
+        }
+
+        return current?.BackColor ?? BgColor;
+    }
+
+    private sealed class RoundedButton : Button
+    {
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            bool hovered = ClientRectangle.Contains(PointToClient(MousePosition));
+            Color fill =
+                hovered && Capture ? FlatAppearance.MouseDownBackColor
+                : hovered ? FlatAppearance.MouseOverBackColor
+                : BackColor;
+            Color border = Focused && ShowFocusCues ? TextPrimary : FlatAppearance.BorderColor;
+
+            PaintRounded(e.Graphics, this, fill, border);
+            TextRenderer.DrawText(
+                e.Graphics,
+                Text,
+                Font,
+                ClientRectangle,
+                ForeColor,
+                TextFormatFlags.HorizontalCenter
+                    | TextFormatFlags.VerticalCenter
+                    | (ShowKeyboardCues ? 0 : TextFormatFlags.HidePrefix)
+            );
+        }
     }
 
     private static void StyleGrid(DataGridView grid)
@@ -420,16 +518,18 @@ public sealed class ConfigEditorForm : Form
         grid.MultiSelect = false;
         grid.GridColor = GridLineColor;
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         grid.ColumnHeadersHeight = 34;
-        grid.RowTemplate.Height = 30;
+        grid.RowTemplate.Height = 34;
 
         grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
         {
             BackColor = GridHeaderColor,
-            ForeColor = TextPrimary,
+            ForeColor = TextSecondary,
+            SelectionBackColor = GridHeaderColor,
+            SelectionForeColor = TextSecondary,
             Font = new Font("Segoe UI Semibold", 9f, FontStyle.Bold, GraphicsUnit.Point),
-            Padding = new Padding(6, 0, 6, 0),
+            Padding = new Padding(CellPadding, 0, CellPadding, 0),
             Alignment = DataGridViewContentAlignment.MiddleLeft,
         };
 
@@ -439,16 +539,8 @@ public sealed class ConfigEditorForm : Form
             ForeColor = TextPrimary,
             SelectionBackColor = SelectionColor,
             SelectionForeColor = TextPrimary,
-            Padding = new Padding(6, 0, 6, 0),
+            Padding = new Padding(CellPadding, 0, CellPadding, 0),
             Font = new Font("Segoe UI", 9.5f, FontStyle.Regular, GraphicsUnit.Point),
-        };
-
-        grid.AlternatingRowsDefaultCellStyle = new DataGridViewCellStyle
-        {
-            BackColor = AltRowColor,
-            ForeColor = TextPrimary,
-            SelectionBackColor = SelectionColor,
-            SelectionForeColor = TextPrimary,
         };
     }
 
@@ -465,6 +557,7 @@ public sealed class ConfigEditorForm : Form
             SortMode = DataGridViewColumnSortMode.NotSortable,
         };
         grid.Columns.Add(col);
+        int hoveredRow = -1;
 
         grid.CellPainting += (_, e) =>
         {
@@ -472,34 +565,19 @@ public sealed class ConfigEditorForm : Form
                 return;
 
             e.Handled = true;
-            Color bg =
-                (e.State & DataGridViewElementStates.Selected) != 0 ? SelectionColor
-                : e.RowIndex % 2 == 0 ? InputBgColor
-                : AltRowColor;
-            using var brush = new SolidBrush(bg);
-            e.Graphics!.FillRectangle(brush, e.CellBounds);
+            e.PaintBackground(e.CellBounds, (e.State & DataGridViewElementStates.Selected) != 0);
 
             if (!grid.Rows[e.RowIndex].IsNewRow)
             {
                 TextRenderer.DrawText(
-                    e.Graphics,
+                    e.Graphics!,
                     "\u2715",
                     DeleteFont,
                     e.CellBounds,
-                    DeleteFgColor,
+                    e.RowIndex == hoveredRow ? DeleteFgColor : NewRowHintColor,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
                 );
             }
-
-            // Preserve horizontal grid dividers in custom-painted delete cells.
-            using var linePen = new Pen(grid.GridColor);
-            e.Graphics.DrawLine(
-                linePen,
-                e.CellBounds.Left,
-                e.CellBounds.Bottom - 1,
-                e.CellBounds.Right - 1,
-                e.CellBounds.Bottom - 1
-            );
         };
 
         grid.CellClick += (_, e) =>
@@ -523,12 +601,58 @@ public sealed class ConfigEditorForm : Form
                 && e.RowIndex >= 0
                 && !grid.Rows[e.RowIndex].IsNewRow
             )
+            {
                 grid.Cursor = Cursors.Hand;
+                hoveredRow = e.RowIndex;
+                grid.InvalidateCell(e.ColumnIndex, e.RowIndex);
+            }
         };
 
-        grid.CellMouseLeave += (_, e) =>
+        grid.CellMouseLeave += (_, _) =>
         {
             grid.Cursor = Cursors.Default;
+            hoveredRow = -1;
+            grid.InvalidateColumn(col.Index);
+        };
+    }
+
+    /// <summary>
+    /// Previews each valid colour in the space reserved left of its text.
+    /// </summary>
+    private static void AddColorSwatches(DataGridView grid)
+    {
+        DataGridViewColumn column = grid.Columns["Color"]!;
+        column.DefaultCellStyle.Padding = new Padding(
+            CellPadding * 2 + SwatchSize,
+            0,
+            CellPadding,
+            0
+        );
+
+        grid.CellPainting += (_, e) =>
+        {
+            if (
+                e.RowIndex < 0
+                || e.ColumnIndex != column.Index
+                || !ColorHelper.TryParseColor(e.Value?.ToString() ?? string.Empty, out int rgb)
+            )
+            {
+                return;
+            }
+
+            e.Handled = true;
+            e.Paint(e.CellBounds, DataGridViewPaintParts.All);
+
+            var swatch = new Rectangle(
+                e.CellBounds.Left + CellPadding + 3,
+                e.CellBounds.Top + (e.CellBounds.Height - SwatchSize) / 2,
+                SwatchSize,
+                SwatchSize
+            );
+            using var brush = new SolidBrush(Color.FromArgb(255, Color.FromArgb(rgb)));
+            using var pen = new Pen(BtnSecondaryBorderColor);
+            e.Graphics!.FillRectangle(brush, swatch);
+            e.Graphics.DrawRectangle(pen, swatch);
         };
     }
 
@@ -566,7 +690,12 @@ public sealed class ConfigEditorForm : Form
                 graphics,
                 NewRowHintText,
                 grid.DefaultCellStyle.Font,
-                e.CellBounds,
+                new Rectangle(
+                    e.CellBounds.Left + CellPadding,
+                    e.CellBounds.Top,
+                    e.CellBounds.Width - CellPadding * 2,
+                    e.CellBounds.Height
+                ),
                 NewRowHintColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
             );
@@ -689,6 +818,7 @@ public sealed class ConfigEditorForm : Form
             _queueGrid.Rows.Clear();
             if (count > 0)
                 _queueGrid.Rows.Add(count);
+            _queueGrid.ClearSelection();
         }
 
         for (int i = 0; i < count; i++)
@@ -755,10 +885,6 @@ public sealed class ConfigEditorForm : Form
                 _senderWebhooksGrid.Rows.Add(pair.Key, webhook);
             }
         }
-
-        _webhooksGrid.ClearSelection();
-        _nameColorsGrid.ClearSelection();
-        _senderWebhooksGrid.ClearSelection();
     }
 
     private void OnSave(object? sender, EventArgs e)

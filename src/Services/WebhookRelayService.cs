@@ -220,6 +220,8 @@ public sealed class WebhookRelayService : IDisposable
 
     /// <summary>
     /// Parses incoming JSON payload into ChatMessage.
+    /// Enhanced (ToT!Chat V2) sends charname/content, with an ID in sender.
+    /// The older format sends the name in sender and the text in message.
     /// Missing sender/message defaults to safe values.
     /// </summary>
     private static bool TryParseIncomingMessage(string body, out ChatMessage message)
@@ -231,19 +233,16 @@ public sealed class WebhookRelayService : IDisposable
             using JsonDocument document = JsonDocument.Parse(body);
             JsonElement root = document.RootElement;
 
-            string sender =
-                root.TryGetProperty("sender", out JsonElement senderElement)
-                && senderElement.ValueKind == JsonValueKind.String
-                    ? senderElement.GetString() ?? "Unknown"
-                    : "Unknown";
+            string? sender = ReadFirstText(root, "charname", "sender");
+            string? text = ReadFirstText(root, "content", "message");
 
-            string text =
-                root.TryGetProperty("message", out JsonElement messageElement)
-                && messageElement.ValueKind == JsonValueKind.String
-                    ? messageElement.GetString() ?? string.Empty
-                    : string.Empty;
+            if (sender is null || text is null)
+            {
+                string fields = string.Join(", ", root.EnumerateObject().Select(p => p.Name));
+                Logger.Log($"Incoming message has no name or text. Fields received: {fields}");
+            }
 
-            message = new ChatMessage(sender, text);
+            message = new ChatMessage(sender ?? "Unknown", text ?? string.Empty);
             return true;
         }
         catch (Exception ex)
@@ -253,6 +252,24 @@ public sealed class WebhookRelayService : IDisposable
             );
             return false;
         }
+    }
+
+    private static string? ReadFirstText(JsonElement root, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (
+                root.TryGetProperty(name, out JsonElement element)
+                && element.ValueKind == JsonValueKind.String
+                && element.GetString() is string value
+                && !string.IsNullOrWhiteSpace(value)
+            )
+            {
+                return value;
+            }
+        }
+
+        return null;
     }
 
     private static Task WriteStatusAsync(HttpListenerResponse response, int statusCode)
