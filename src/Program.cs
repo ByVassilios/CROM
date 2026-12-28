@@ -27,6 +27,7 @@ internal static class Program
         Application.ApplicationExit += OnApplicationExit;
 
         ApplicationConfiguration.Initialize();
+        Application.SetColorMode(SystemColorMode.Dark);
         Application.Run(new TrayAppContext());
     }
 

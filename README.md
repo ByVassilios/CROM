@@ -41,6 +41,8 @@ Once launched, find the **CROM icon** in your Windows taskbar tray and click it 
 
 ### 2. Enable Webhook in Conan
 
+#### Original version
+
 In **Conan**, navigate to:
 
 `Sudo Player Panel -> Roleplay -> Chat & UI Settings`
@@ -50,6 +52,24 @@ Click **Enable Webhook**.
 The URL shown below the button will be your **Listener URL**.
 
 [![Webhook Setup](https://i.postimg.cc/6pn8p5PC/2026-03-16-18-36-34.png)](https://postimg.cc/k2MJj9q5)
+
+#### Enhanced version
+
+In **ToT!Chat V2**, open `Chat Settings -> Webhook`, then:
+
+1. Tick **Enabled**
+2. Set **Type** to `Raw` and **Verb** to `Post`
+3. Leave **Body** as it is
+4. Make sure **URL** is the same as the **Listener URL** in CROM, for example `http://localhost:6969/message/`
+5. Close the game and open `ConanSandbox/Saved/Config/Windows/ModHttp.ini` in the Conan Exiles install folder. Create the file if it does not exist
+6. Add the lines below, using the same address and port as your **Listener URL**, then start the game again:
+
+```ini
+[TotChat]
+AllowedOrigin="http://localhost:6969"
+```
+
+Without steps 5 and 6 the game blocks the messages and CROM never receives them.
 
 ---
 
