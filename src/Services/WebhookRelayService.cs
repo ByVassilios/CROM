@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Crom.Common;
 using Crom.Domain;
 
@@ -230,7 +231,7 @@ public sealed class WebhookRelayService : IDisposable
 
         try
         {
-            using JsonDocument document = JsonDocument.Parse(body);
+            using JsonDocument document = JsonDocument.Parse(EscapeRawControlCharacters(body));
             JsonElement root = document.RootElement;
 
             string? sender = ReadFirstText(root, "charname", "sender");
@@ -252,6 +253,19 @@ public sealed class WebhookRelayService : IDisposable
             );
             return false;
         }
+    }
+
+    /// <summary>
+    /// Multi-line chat can arrive with raw line breaks inside JSON strings, which is invalid JSON.
+    /// Escapes control characters inside quoted strings only; valid JSON is unchanged.
+    /// </summary>
+    private static string EscapeRawControlCharacters(string body)
+    {
+        return Regex.Replace(
+            body,
+            @"""(?:[^""\\]|\\.)*""",
+            text => Regex.Replace(text.Value, @"[\x00-\x1F]", c => $"\\u{(int)c.Value[0]:x4}")
+        );
     }
 
     private static string? ReadFirstText(JsonElement root, params string[] names)
